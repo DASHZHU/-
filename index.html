@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>日程管家 - 馆长</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  :root {
+    --bg: #f0f4f8; --card: #ffffff; --primary: #4f6ef7;
+    --primary-dark: #3b54d9; --primary-light: #eef1ff;
+    --text: #1a1d2e; --text2: #6b7280; --border: #e5e9f0;
+    --success: #10b981; --danger: #ef4444;
+    --shadow: 0 2px 12px rgba(0,0,0,0.06);
+    --r: 14px; --rs: 8px;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+  }
+  .container { max-width: 1100px; margin: 0 auto; padding: 20px; }
+
+  .auth-screen {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 20px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  }
+  .auth-screen.hidden { display: none; }
+  .auth-box {
+    background: #fff; border-radius: 20px; padding: 40px;
+    width: 100%; max-width: 400px; box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+    text-align: center;
+  }
+  .auth-box .logo { font-size: 48px; margin-bottom: 8px; }
+  .auth-box h1 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .auth-box .sub { font-size: 14px; color: var(--text2); margin-bottom: 28px; }
+  .auth-tabs { display: flex; margin-bottom: 24px; border-bottom: 2px solid var(--border); }
+  .auth-tab {
+    flex: 1; padding: 10px; cursor: pointer; font-size: 15px; font-weight: 500;
+    color: var(--text2); border-bottom: 2px solid transparent;
+    margin-bottom: -2px; transition: all 0.15s;
+  }
+  .auth-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .auth-form { display: none; }
+  .auth-form.active { display: block; }
+  .auth-form .fg { margin-bottom: 16px; text-align: left; }
+  .auth-form .fg label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; color: var(--text2); }
+  .auth-form .fg input {
+    width: 100%; padding: 12px 14px; border: 1.5px solid var(--border);
+    border-radius: var(--rs); font-size: 14px; outline: none;
+  }
+  .auth-form .fg input:focus { border-color: var(--primary); }
+  .auth-form .btn { width: 100%; padding: 12px; font-size: 15px; margin-top: 8px; }
+  .auth-err { color: var(--danger); font-size: 13px; margin-top: 8px; display: none; }
+  .auth-ok { color: var(--success); font-size: 13px; margin-top: 8px; display: none; }
+  .app-screen.hidden { display: none; }
+
+  .header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+  }
+  .header h1 { font-size: 24px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  .header h1 .badge { font-size: 12px; background: var(--primary); color: #fff; padding: 2px 10px; border-radius: 20px; font-weight: 500; }
+  .ha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .user-info {
+    font-size: 13px; color: var(--text2); display: flex; align-items: center; gap: 8px;
+    background: var(--bg); padding: 4px 12px 4px 8px; border-radius: 20px;
+  }
+  .user-info .av {
+    width: 28px; height: 28px; border-radius: 50%; background: var(--primary);
+    color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600;
+  }
+
+  .weather {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff; border-radius: var(--r); padding: 20px 24px;
+    margin-bottom: 24px; position: relative; overflow: hidden;
+  }
+  .weather::after { content: ''; position: absolute; top: -40px; right: -40px; width: 160px; height: 160px; background: rgba(255,255,255,0.08); border-radius: 50%; }
+  .weather::before { content: ''; position: absolute; bottom: -30px; right: 30px; width: 100px; height: 100px; background: rgba(255,255,255,0.06); border-radius: 50%; }
+  .wr { display: flex; align-items: center; justify-content: space-between; position: relative; z-index: 1; flex-wrap: wrap; gap: 12px; }
+  .wm { display: flex; align-items: center; gap: 16px; }
+  .wt { font-size: 42px; font-weight: 300; line-height: 1; }
+  .wt span { font-size: 22px; }
+  .wd { font-size: 15px; opacity: 0.85; }
+  .wc { font-size: 13px; opacity: 0.7; margin-top: 2px; }
+  .wdet { display: flex; gap: 20px; font-size: 14px; opacity: 0.85; }
+  .wdet > div { display: flex; align-items: center; gap: 6px; }
+  .fc-row { display: flex; gap: 10px; overflow-x: auto; padding: 4px 0; margin-top: 14px; }
+  .fc-day { flex-shrink: 0; text-align: center; padding: 10px; min-width: 70px; background: rgba(255,255,255,0.15); border-radius: var(--rs); }
+  .fc-day .dn { font-size: 12px; opacity: 0.8; }
+  .fc-day .dt { font-size: 16px; font-weight: 600; margin-top: 2px; }
+  .fc-day .dd { font-size: 11px; opacity: 0.7; }
+
+  .grid { display: grid; grid-template-columns: 1fr 320px; gap: 20px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 20px; margin-bottom: 20px; }
+  .ct { font-size: 16px; font-weight: 600; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+
+  .cnav {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px; background: var(--card); border-radius: var(--r);
+    box-shadow: var(--shadow); padding: 12px 20px;
+  }
+  .cnav .dl { font-size: 18px; font-weight: 600; }
+  .cnav .dl small { font-weight: 400; color: var(--text2); font-size: 14px; }
+
+  .btn {
+    padding: 8px 16px; border: none; border-radius: var(--rs); cursor: pointer;
+    font-size: 14px; font-weight: 500; transition: all 0.15s;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-p { background: var(--primary); color: #fff; }
+  .btn-p:hover { background: var(--primary-dark); }
+  .btn-o { background: transparent; border: 1.5px solid var(--border); color: var(--text); }
+  .btn-o:hover { border-color: var(--primary); color: var(--primary); }
+  .btn-d { background: var(--danger); color: #fff; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-ic { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; }
+  .btn-gh { background: transparent; color: var(--text2); }
+  .btn-gh:hover { background: var(--bg); color: var(--text); }
+
+  .sl { min-height: 100px; }
+  .empty { text-align: center; padding: 40px 20px; color: var(--text2); }
+  .empty .icon { font-size: 48px; margin-bottom: 12px; opacity: 0.3; }
+  .empty p { font-size: 14px; }
+  .si { display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--border); position: relative; }
+  .si:last-child { border-bottom: none; }
+  .sc { flex: 1; }
+  .st { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .sd { font-size: 13px; color: var(--text2); }
+  .sloc { font-size: 12px; color: var(--primary); margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; }
+  .stag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 20px; background: var(--primary-light); color: var(--primary); margin-top: 6px; margin-right: 4px; }
+  .sa { position: absolute; right: 0; top: 14px; display: none; gap: 4px; }
+  .si:hover .sa { display: flex; }
+  .sdone { opacity: 0.4; text-decoration: line-through; }
+  .tb { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: var(--primary-light); color: var(--primary); font-size: 13px; font-weight: 600; flex-shrink: 0; margin-top: 2px; }
+
+  .qa { display: flex; gap: 8px; margin-bottom: 12px; }
+  .qa input { flex: 1; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: var(--rs); font-size: 14px; outline: none; }
+  .qa input:focus { border-color: var(--primary); }
+  .qa input::placeholder { color: #b0b8c8; }
+
+  .mo { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,0.4); backdrop-filter: blur(4px); align-items: center; justify-content: center; }
+  .mo.active { display: flex; }
+  .modal { background: var(--card); border-radius: var(--r); padding: 28px; width: 90%; max-width: 480px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.15); }
+  .modal h2 { font-size: 18px; margin-bottom: 20px; }
+  .fg { margin-bottom: 16px; }
+  .fg label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; color: var(--text2); }
+  .fg input, .fg textarea, .fg select { width: 100%; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: var(--rs); font-size: 14px; outline: none; font-family: inherit; }
+  .fg input:focus, .fg textarea:focus, .fg select:focus { border-color: var(--primary); }
+  .fg textarea { resize: vertical; min-height: 60px; }
+  .fr { display: flex; gap: 12px; }
+  .fr > * { flex: 1; }
+  .ma { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+
+  .ts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ts .to { padding: 4px 12px; border-radius: 20px; border: 1.5px solid var(--border); cursor: pointer; font-size: 12px; transition: all 0.15s; }
+  .ts .to:hover { border-color: var(--primary); }
+  .ts .to.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  .sr { display: flex; gap: 12px; flex-wrap: wrap; }
+  .si2 { flex: 1; min-width: 80px; text-align: center; padding: 12px; background: var(--bg); border-radius: var(--rs); }
+  .si2 .num { font-size: 22px; font-weight: 700; }
+  .si2 .lab { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+  .t-work { background: #eef2ff; color: #4f46e5; }
+  .t-personal { background: #fef3c7; color: #d97706; }
+  .t-health { background: #d1fae5; color: #059669; }
+  .t-travel { background: #dbeafe; color: #2563eb; }
+  .t-meeting { background: #ede9fe; color: #7c3aed; }
+  .t-other { background: #f3f4f6; color: #6b7280; }
+
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1a1d2e; color: #fff; padding: 12px 24px; border-radius: var(--rs); font-size: 14px; z-index: 2000; box-shadow: 0 4px 20px rgba(0,0,0,0.2); display: none; }
+  .toast.show { display: block; }
+  .fade-in { animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  @media (max-width: 480px) {
+    .container { padding: 12px; }
+    .wt { font-size: 32px; }
+    .wdet { gap: 12px; }
+    .cnav { flex-direction: column; gap: 8px; text-align: center; }
+    .fr { flex-direction: column; }
+    .auth-box { padding: 28px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- AUTH -->
+<div class="auth-screen" id="authScreen">
+  <div class="auth-box fade-in">
+    <div class="logo">📋</div>
+    <h1>日程管家</h1>
+    <p class="sub">记录每一天，从容安排生活</p>
+    <div class="auth-tabs">
+      <div class="auth-tab active" id="tabL" onclick="switchTab('login')">登录</div>
+      <div class="auth-tab" id="tabR" onclick="switchTab('register')">注册</div>
+    </div>
+    <div class="auth-form active" id="formL">
+      <div class="fg"><label>用户名</label><input type="text" id="inLUser" placeholder="输入用户名" onkeydown="if(event.key==='Enter')login()"></div>
+      <div class="fg"><label>密码</label><input type="password" id="inLPass" placeholder="输入密码" onkeydown="if(event.key==='Enter')login()"></div>
+      <button class="btn btn-p" onclick="login()">登 录</button>
+      <div class="auth-err" id="errL"></div>
+    </div>
+    <div class="auth-form" id="formR">
+      <div class="fg"><label>用户名</label><input type="text" id="inRUser" placeholder="至少2个字符" onkeydown="if(event.key==='Enter')doRegister()"></div>
+      <div class="fg"><label>昵称</label><input type="text" id="inRNick" placeholder="选填" onkeydown="if(event.key==='Enter')doRegister()"></div>
+      <div class="fg"><label>密码</label><input type="password" id="inRPass" placeholder="至少6位" onkeydown="if(event.key==='Enter')doRegister()"></div>
+      <div class="fg"><label>确认密码</label><input type="password" id="inRConf" placeholder="再次输入" onkeydown="if(event.key==='Enter')doRegister()"></div>
+      <button class="btn btn-p" onclick="doRegister()">注 册</button>
+      <div class="auth-err" id="errR"></div>
+      <div class="auth-ok" id="okR">注册成功，请登录！</div>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="app-screen hidden" id="app">
+  <div class="container">
+    <div class="header">
+      <h1>📋 日程管家 <span class="badge">馆长</span></h1>
+      <div class="ha">
+        <div class="user-info"><div class="av" id="uAv">U</div><span id="uName">用户</span></div>
+        <button class="btn btn-gh btn-sm" onclick="logout()">退出</button>
+        <button class="btn btn-o" onclick="exportData()">📥 导出</button>
+        <button class="btn btn-o" onclick="document.getElementById('impF').click()">📤 导入</button>
+        <input type="file" id="impF" accept=".json" style="display:none" onchange="importData(event)">
+        <button class="btn btn-p" onclick="openModal()">＋ 新增</button>
+      </div>
+    </div>
+
+    <div class="weather">
+      <div class="wr">
+        <div class="wm">
+          <div>
+            <div class="wt">21<span>°C</span></div>
+            <div class="wd">多云</div>
+            <div class="wc">📍 徐州 · 2026年6月15日 周一</div>
+          </div>
+        </div>
+        <div class="wdet">
+          <div>💧 湿度 82%</div>
+          <div>🌬️ 东风 14km/h</div>
+          <div>☀️ UV 1</div>
+        </div>
+      </div>
+      <div class="fc-row">
+        <div class="fc-day"><div class="dn">今天</div><div class="dt">33°/21°</div><div class="dd">多云</div></div>
+        <div class="fc-day"><div class="dn">明天</div><div class="dt">30°/20°</div><div class="dd">阴有阵雨</div></div>
+        <div class="fc-day"><div class="dn">周三</div><div class="dt">33°/21°</div><div class="dd">晴</div></div>
+        <div class="fc-day"><div class="dn">周四</div><div class="dt">34°/22°</div><div class="dd">晴</div></div>
+        <div class="fc-day"><div class="dn">周五</div><div class="dt">35°/23°</div><div class="dd">晴间多云</div></div>
+      </div>
+    </div>
+
+    <div class="cnav">
+      <button class="btn btn-ic btn-o" onclick="changeDate(-7)">◀</button>
+      <button class="btn btn-ic btn-o" onclick="changeDate(-1)">‹</button>
+      <div class="dl"><span id="dDisp"></span> <small id="dWk"></small></div>
+      <button class="btn btn-ic btn-o" onclick="changeDate(1)">›</button>
+      <button class="btn btn-ic btn-o" onclick="changeDate(7)">▶</button>
+      <button class="btn btn-o btn-sm" onclick="goToday()">今天</button>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div class="ct"><span>📅 <span id="schTitle">日程</span></span><span style="font-size:13px;color:var(--text2);">共 <span id="itemC">0</span> 项</span></div>
+          <div class="sl" id="schList"><div class="empty"><div class="icon">📭</div><p>这天还没有日程安排<br>点击「＋新增」开始规划</p></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <div class="ct">⚡ 快速添加</div>
+          <div class="qa"><input type="text" id="qIn" placeholder="10:00 开会（回车添加）" onkeydown="quickAdd(event)"></div>
+          <div style="font-size:12px;color:var(--text2);">格式：<code>时间 标题</code></div>
+        </div>
+        <div class="card">
+          <div class="ct">📊 本周统计</div>
+          <div class="sr">
+            <div class="si2"><div class="num" id="sTotal">0</div><div class="lab">总日程</div></div>
+            <div class="si2"><div class="num" id="sDone">0</div><div class="lab">已完成</div></div>
+            <div class="si2"><div class="num" id="sRem">0</div><div class="lab">待完成</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="ct">🔜 近期预告</div>
+          <div id="upList" style="font-size:14px;color:var(--text2);"><p>加载中...</p></div>
+        </div>
+        <div class="card">
+          <div class="ct">🏷️ 分类</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <span class="stag t-work">工作</span><span class="stag t-personal">个人</span>
+            <span class="stag t-health">健康</span><span class="stag t-travel">出行</span>
+            <span class="stag t-meeting">会议</span><span class="stag t-other">其他</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="ct">🔔 提醒设置</div>
+          <div style="font-size:13px;color:var(--text2);margin-bottom:8px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="remindGlob" onchange="toggleGlobalRemind()" checked>
+              启用自动提醒
+            </label>
+          </div>
+          <div style="font-size:12px;color:var(--text2);">
+            提醒方式：📢 页面顶部横幅 + 🔔 声音提示
+            <span id="notiStatus" style="margin-left:6px;">(始终可用)</span>
+          </div>
+          <div style="font-size:12px;color:var(--text2);margin-top:4px;" id="remindStatus">等待检查...</div>
+          <button class="btn btn-sm btn-o" onclick="requestNotiPerm()" style="margin-top:8px;">🔔 授权桌面通知</button>
+        </div>
+        <div class="card" style="background:linear-gradient(135deg,#fef3c7,#fde68a);border:none;">
+          <div style="font-size:14px;font-weight:600;margin-bottom:4px;">💡 今日箴言</div>
+          <div id="quote" style="font-size:13px;color:#92400e;line-height:1.5;"></div>
+        </div>
+        <div class="card">
+          <div class="ct">👥 注册用户</div>
+          <div id="userList" style="font-size:13px;color:var(--text2);"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="mo" id="mo" onclick="if(event.target===this)closeModal()">
+  <div class="modal fade-in">
+    <h2 id="mTitle">新增日程</h2>
+    <input type="hidden" id="eId" value="">
+    <div class="fg"><label>标题 *</label><input type="text" id="fTitle" placeholder="日程标题" maxlength="100"></div>
+    <div class="fr">
+      <div class="fg"><label>日期 *</label><input type="date" id="fDate"></div>
+      <div class="fg"><label>时间</label><input type="time" id="fTime"></div>
+    </div>
+    <div class="fg"><label>结束时间</label><input type="time" id="fEnd"></div>
+    <div class="fg"><label>分类</label><div class="ts" id="tagS"></div></div>
+    <div class="fg"><label>地点</label><input type="text" id="fLoc" placeholder="可选"></div>
+    <div class="fg" style="border:1px solid var(--border);border-radius:var(--rs);padding:12px;background:#fafbff;">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:500;">
+        <input type="checkbox" id="fRemind" onchange="toggleRemindTime()">
+        🔔 提前提醒我
+      </label>
+      <div id="remindTimeRow" style="display:none;margin-top:8px;">
+        <label style="font-size:13px;font-weight:500;color:var(--text2);">提前</label>
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <input type="number" id="fRemindVal" value="15" min="1" max="1440" style="width:80px;">
+          <select id="fRemindUnit" style="flex:1;">
+            <option value="1">分钟</option>
+            <option value="60">小时</option>
+            <option value="1440">天</option>
+          </select>
+        </div>
+      </div>
+    </div>    <div class="fg"><label>备注</label><textarea id="fDesc" placeholder="可选" rows="3"></textarea></div>
+    <div class="ma">
+      <button class="btn btn-o" onclick="closeModal()">取消</button>
+      <button class="btn btn-d btn-sm" id="delBtn" onclick="deleteItem()" style="display:none">删除</button>
+      <button class="btn btn-p" onclick="saveItem()">✓ 保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- In-page notification panel (for when browser notifications are denied) -->
+<div id="notiPanel" style="display:none;position:fixed;top:0;left:0;right:0;z-index:3000;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;padding:16px 24px;box-shadow:0 4px 20px rgba(0,0,0,0.2);transform:translateY(-100%);transition:transform 0.3s ease;font-size:15px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;max-width:1100px;margin:0 auto;">
+    <div id="notiPanelText">⏰ 日程提醒</div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span id="notiPanelSub" style="font-size:13px;opacity:0.8;"></span>
+      <button onclick="hideNotiPanel()" style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:50%;width:28px;height:28px;cursor:pointer;font-size:16px;">✕</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== 天气自动更新 =====
+// wttr.in JSONP callback - avoids CORS issues from file://
+function updateWeatherFromAPI(d) {
+  try {
+    var cc = d.current_condition[0];
+    var wk = ['日','一','二','三','四','五','六'];
+    var now = new Date();
+    var dateStr = now.getFullYear()+'年'+(now.getMonth()+1)+'月'+now.getDate()+'日';
+    var dayStr = '周'+wk[now.getDay()];
+    
+    var el = document.querySelector('.weather .wt');
+    if(el) el.innerHTML = cc.temp_C + '<span>°C</span>';
+    el = document.querySelector('.weather .wd');
+    if(el) el.textContent = cc.weatherDesc[0].value.trim();
+    el = document.querySelector('.weather .wc');
+    if(el) el.textContent = '📍 徐州 · '+dateStr+' '+dayStr;
+    
+    el = document.querySelector('.wdet div:nth-child(1)');
+    if(el) el.innerHTML = '💧 湿度 '+cc.humidity+'%';
+    el = document.querySelector('.wdet div:nth-child(2)');
+    if(el) el.innerHTML = '🌬️ '+cc.winddir16Point+'风 '+cc.windspeedKmph+'km/h';
+    el = document.querySelector('.wdet div:nth-child(3)');
+    if(el) el.innerHTML = '☀️ UV '+cc.uvIndex;
+    
+    var fdays = ['今天','明天','周三','周四','周五','周六','周日'];
+    var fDaysEls = document.querySelectorAll('.fc-day');
+    for(var i=0; i<fDaysEls.length && i<d.weather.length; i++) {
+      var day = d.weather[i];
+      var cells = fDaysEls[i].querySelectorAll('div');
+      if(cells.length >= 3) {
+        cells[0].textContent = fdays[i] || '';
+        cells[1].textContent = day.maxtempC+'°/'+day.mintempC+'°';
+        cells[2].textContent = day.hourly[4].weatherDesc[0].value.trim();
+      }
+    }
+  } catch(e) { /* silently ignore */ }
+}
+
+function fetchWeather() {
+  var s = document.createElement('script');
+  s.src = 'https://wttr.in/Xuzhou?format=j1&callback=updateWeatherFromAPI';
+  s.onerror = function() { /* offline, keeping static fallback */ };
+  document.body.appendChild(s);
+  // Cleanup after timeout
+  setTimeout(function(){ if(s.parentNode) s.parentNode.removeChild(s); }, 10000);
+}
+
+// ===== 配置 =====
+var TAGS = [
+  { k:'work', l:'工作', c:'t-work' }, { k:'personal', l:'个人', c:'t-personal' },
+  { k:'health', l:'健康', c:'t-health' }, { k:'travel', l:'出行', c:'t-travel' },
+  { k:'meeting', l:'会议', c:'t-meeting' }, { k:'other', l:'其他', c:'t-other' },
+];
+var QUOTES = ["早起的鸟儿有虫吃 🐦","计划是行动的地图 🗺️","今日事今日毕 ✅","小步快跑，持续进步 🚀","时间是最公平的资源 ⏳","凡事预则立，不预则废 📝","自律即自由 💪","把每一天当成礼物 🎁","先完成，再完美 ✨","行动是治愈焦虑的良药 💊","坚持做正确的事，而不是容易的事 🎯","生活的意义在于不断前行 🌅"];
+var WK = ['日','一','二','三','四','五','六'];
+
+var gData = [];
+var gCurDate = new Date();
+var gCurTag = 'work';
+var gCurUser = null;
+
+// ===== 工具 =====
+function hashPwd(s) { var h=0; for(var i=0;i<s.length;i++) h=((h<<5)-h)+s.charCodeAt(i),h=h&h; return 'h'+Math.abs(h).toString(36)+(s.length*7).toString(36); }
+function getUsers() { try { return JSON.parse(localStorage.getItem('sch_users'))||{} } catch(e) { return {} } }
+function saveUsers(u) { localStorage.setItem('sch_users',JSON.stringify(u)); }
+function dataKey() { return gCurUser ? 's_'+gCurUser : 's_def'; }
+function loadData() { try { var r=localStorage.getItem(dataKey()); gData=r?JSON.parse(r):[]; } catch(e) { gData=[]; } }
+function saveData() { localStorage.setItem(dataKey(),JSON.stringify(gData)); }
+function fmtDate(d) { return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function fmtCN(d) { return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日'; }
+function genId() { return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function escHtml(s) { var d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+function toast(m) { var el=document.getElementById('toast'); el.textContent=m; el.classList.add('show'); clearTimeout(el._timer); el._timer=setTimeout(function(){el.classList.remove('show')},2500); }
+
+function getDayItems(date) { var s=fmtDate(date); return gData.filter(function(i){return i.date===s}); }
+function getWeekItems(date) {
+  var d=new Date(date), day=d.getDay(), diff=d.getDate()-day+(day===0?-6:1);
+  var mon=new Date(d.setDate(diff)), sun=new Date(mon); sun.setDate(mon.getDate()+6);
+  return gData.filter(function(i){return i.date>=fmtDate(mon)&&i.date<=fmtDate(sun)});
+}
+
+// ===== AUTH =====
+function switchTab(t) {
+  document.querySelectorAll('.auth-tab').forEach(function(el){el.classList.toggle('active',el.id==='tab'+(t==='login'?'L':'R'))});
+  document.querySelectorAll('.auth-form').forEach(function(el){el.classList.toggle('active',el.id==='form'+(t==='login'?'L':'R'))});
+  hideErr('errL'); hideErr('errR'); hideOk('okR');
+}
+function hideErr(id) { var el=document.getElementById(id); if(el) el.style.display='none'; }
+function hideOk(id) { var el=document.getElementById(id); if(el) el.style.display='none'; }
+function showErr(id,m) { var el=document.getElementById(id); if(el) { el.textContent=m; el.style.display='block'; } }
+
+function doRegister() {
+  var u = document.getElementById('inRUser').value.trim();
+  var n = document.getElementById('inRNick').value.trim() || u;
+  var p = document.getElementById('inRPass').value;
+  var c = document.getElementById('inRConf').value;
+  hideErr('errR'); hideOk('okR');
+  if(u.length<2) { showErr('errR','用户名至少2个字符'); return; }
+  if(p.length<6) { showErr('errR','密码至少6位'); return; }
+  if(p!==c) { showErr('errR','两次密码不一致'); return; }
+  var us = getUsers();
+  if(us[u]) { showErr('errR','用户名已存在，请登录'); return; }
+  us[u] = { nickname:n, passwordHash:hashPwd(p), createdAt:new Date().toISOString() };
+  saveUsers(us);
+  document.getElementById('inRUser').value=''; document.getElementById('inRNick').value='';
+  document.getElementById('inRPass').value=''; document.getElementById('inRConf').value='';
+  var ok=document.getElementById('okR'); if(ok) ok.style.display='block';
+  setTimeout(function(){switchTab('login')},800);
+}
+
+function login() {
+  var u = document.getElementById('inLUser').value.trim();
+  var p = document.getElementById('inLPass').value;
+  hideErr('errL');
+  if(!u||!p) { showErr('errL','请输入用户名和密码'); return; }
+  var us = getUsers();
+  if(!us[u]||us[u].passwordHash!==hashPwd(p)) { showErr('errL','用户名或密码错误'); return; }
+  gCurUser = u;
+  localStorage.setItem('sch_cur',u);
+  enterApp(us[u].nickname||u);
+}
+
+function enterApp(n) {
+  document.getElementById('authScreen').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('uName').textContent = n;
+  document.getElementById('uAv').textContent = n.charAt(0).toUpperCase();
+  initApp();
+}
+
+function logout() {
+  gCurUser = null; localStorage.removeItem('sch_cur');
+  document.getElementById('authScreen').classList.remove('hidden');
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('inLUser').value=''; document.getElementById('inLPass').value='';
+  hideErr('errL'); renderUsers();
+}
+
+function renderUsers() {
+  var us = getUsers(), ks = Object.keys(us);
+  var el = document.getElementById('userList');
+  if(!ks.length) { el.innerHTML='<p>暂无注册用户</p>'; return; }
+  el.innerHTML = ks.map(function(u){return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);"><span>👤 '+(us[u].nickname||u)+'</span><span style="color:var(--text2);font-size:12px;">'+new Date(us[u].createdAt).toLocaleDateString('zh-CN')+'</span></div>'}).join('');
+}
+
+// Auto login
+(function(){
+  var u=localStorage.getItem('sch_cur');
+  if(u){ var us=getUsers(); if(us[u]){ gCurUser=u; enterApp(us[u].nickname||u); return; } }
+  renderUsers();
+})();
+
+// ===== APP =====
+function initApp() {
+  initTags();
+  loadData();
+  renderAll();
+  setQuote();
+  renderUsers();
+  fetchWeather(); // 实时获取天气数据
+  // Restore global remind setting
+  var rem = localStorage.getItem('sch_remind_'+(gCurUser||'def'));
+  if(rem === '0') {
+    document.getElementById('remindGlob').checked = false;
+  } else {
+    document.getElementById('remindGlob').checked = true;
+    startRemindCheck();
+  }
+  updateNotiStatus();
+}
+
+function setQuote() { document.getElementById('quote').textContent = QUOTES[Math.floor(Math.random()*QUOTES.length)]; }
+
+// ===== 标签选择器 =====
+function initTags() {
+  var html = '';
+  for(var i=0;i<TAGS.length;i++) {
+    var t=TAGS[i];
+    html += '<span class="to'+(t.k==='work'?' active':'')+'" data-t="'+t.k+'" onclick="pickTag(\''+t.k+'\')">'+t.l+'</span>';
+  }
+  document.getElementById('tagS').innerHTML = html;
+}
+
+function pickTag(k) {
+  gCurTag = k;
+  document.querySelectorAll('.to').forEach(function(el){el.classList.toggle('active',el.dataset.t===k)});
+}
+
+// ===== 渲染 =====
+function renderAll() {
+  document.getElementById('dDisp').textContent = fmtCN(gCurDate);
+  document.getElementById('dWk').textContent = '周'+WK[gCurDate.getDay()];
+  document.getElementById('schTitle').textContent = fmtCN(gCurDate)+' 日程';
+
+  var items = getDayItems(gCurDate);
+  document.getElementById('itemC').textContent = items.length;
+  var c = document.getElementById('schList');
+  if(!items.length) {
+    c.innerHTML = '<div class="empty"><div class="icon">📭</div><p>这天还没有日程安排<br>点击「＋新增」开始规划</p></div>';
+  } else {
+    items.sort(function(a,b){return (a.time||'00:00').localeCompare(b.time||'00:00')});
+    c.innerHTML = items.map(function(i){
+      var tag = TAGS.find(function(t){return t.k===i.tag})||TAGS[5];
+      var tm = i.time ? i.time.slice(0,5) : '';
+      var tr = i.endTime ? tm+' - '+i.endTime.slice(0,5) : tm;
+      return '<div class="si'+(i.done?' sdone':'')+'" onclick="editItem(\''+i.id+'\')">'+
+        '<div class="tb">'+(tm||'📌')+'</div>'+
+        '<div class="sc"><div class="st">'+escHtml(i.title)+'</div>'+
+        (i.desc?'<div class="sd">'+escHtml(i.desc)+'</div>':'')+
+        (i.location?'<div class="sloc">📍 '+escHtml(i.location)+'</div>':'')+
+        '<div><span class="stag '+tag.c+'">'+tag.l+'</span>'+
+        (i.remind?'<span class="stag" style="background:#fef3c7;color:#d97706;">🔔 提醒</span>':'')+
+        (tr&&tm?'<span class="stag" style="background:#f3f4f6;color:#6b7280;">🕐 '+tr+'</span>':'')+
+        (i.done?'<span class="stag" style="background:#d1fae5;color:#059669;">✅ 已完成</span>':'')+
+        '</div></div><div class="sa" onclick="event.stopPropagation()">'+
+        '<button class="btn btn-sm btn-o" onclick="toggleDone(\''+i.id+'\')">'+(i.done?'↩':'✓')+'</button></div></div>';
+    }).join('');
+  }
+
+  var w = getWeekItems(gCurDate);
+  document.getElementById('sTotal').textContent = w.length;
+  document.getElementById('sDone').textContent = w.filter(function(x){return x.done}).length;
+  document.getElementById('sRem').textContent = w.length - w.filter(function(x){return x.done}).length;
+
+  var todayStr = fmtDate(new Date());
+  var up = gData.filter(function(i){return i.date>=todayStr&&!i.done})
+    .sort(function(a,b){return a.date.localeCompare(b.date)||(a.time||'00:00').localeCompare(b.time||'00:00')}).slice(0,5);
+  var ul = document.getElementById('upList');
+  if(!up.length) { ul.innerHTML='<p style="color:var(--text2);">✅ 近期没有待办日程</p>'; }
+  else {
+    ul.innerHTML = up.map(function(i){
+      var d=new Date(i.date+'T12:00:00');
+      return '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;">'+
+        '<span>'+escHtml(i.title)+'</span><span style="color:var(--text2);">'+(d.getMonth()+1)+'/'+d.getDate()+' 周'+WK[d.getDay()]+' '+(i.time?i.time.slice(0,5):'')+'</span></div>';
+    }).join('');
+  }
+}
+
+function changeDate(d) { var x=new Date(gCurDate); x.setDate(x.getDate()+d); gCurDate=x; renderAll(); }
+function goToday() { gCurDate=new Date(); renderAll(); }
+
+// ===== 弹窗 =====
+function openModal(item) {
+  document.getElementById('mo').classList.add('active');
+  if(item) {
+    document.getElementById('mTitle').textContent='编辑日程';
+    document.getElementById('eId').value=item.id;
+    document.getElementById('fTitle').value=item.title;
+    document.getElementById('fDate').value=item.date;
+    document.getElementById('fTime').value=item.time||'';
+    document.getElementById('fEnd').value=item.endTime||'';
+    document.getElementById('fLoc').value=item.location||'';
+    document.getElementById('fRemind').checked=!!item.remind;
+    document.getElementById('remindTimeRow').style.display=item.remind?'flex':'none';
+    document.getElementById('fRemindVal').value=item.remindMin||15;
+    document.getElementById('fRemindUnit').value=item.remindUnit||'1';
+    document.getElementById('fDesc').value=item.desc||'';
+    pickTag(item.tag||'other');
+    document.getElementById('delBtn').style.display='inline-flex';
+  } else {
+    document.getElementById('mTitle').textContent='新增日程';
+    document.getElementById('eId').value='';
+    document.getElementById('fTitle').value='';
+    document.getElementById('fDate').value=fmtDate(gCurDate);
+    document.getElementById('fTime').value='';
+    document.getElementById('fEnd').value='';
+    document.getElementById('fLoc').value='';
+    document.getElementById('fRemind').checked=false;
+    document.getElementById('remindTimeRow').style.display='none';
+    document.getElementById('fRemindVal').value=15;
+    document.getElementById('fRemindUnit').value='1';
+    document.getElementById('fDesc').value='';
+    pickTag('work');
+    document.getElementById('delBtn').style.display='none';
+  }
+  document.getElementById('fTitle').focus();
+}
+
+function closeModal() { document.getElementById('mo').classList.remove('active'); }
+
+function saveItem() {
+  var id = document.getElementById('eId').value;
+  var title = document.getElementById('fTitle').value.trim();
+  var date = document.getElementById('fDate').value;
+  var time = document.getElementById('fTime').value;
+  var endTime = document.getElementById('fEnd').value;
+  var location = document.getElementById('fLoc').value.trim();
+  var desc = document.getElementById('fDesc').value.trim();
+  if(!title) { toast('请输入标题'); return; }
+  if(!date) { toast('请选择日期'); return; }
+  if(id) {
+    var idx = gData.findIndex(function(x){return x.id===id});
+    if(idx!==-1) {
+      var remind = document.getElementById('fRemind').checked;
+      var remindMin = parseInt(document.getElementById('fRemindVal').value) || 15;
+      var remindUnit = document.getElementById('fRemindUnit').value;
+      gData[idx]={title:title,date:date,time:time,endTime:endTime,location:location,desc:desc,tag:gCurTag,done:gData[idx].done,remind:remind,remindMin:remindMin,remindUnit:remindUnit,id:id,createdAt:gData[idx].createdAt};
+    }
+  } else {
+    gData.push({id:genId(),title:title,date:date,time:time,endTime:endTime,location:location,desc:desc,tag:gCurTag,remind:false,remindMin:15,remindUnit:'1',done:false,createdAt:new Date().toISOString()});
+  }
+  saveData(); closeModal(); renderAll(); toast(id?'✅ 已更新':'✅ 已添加');
+}
+
+// ===== 提醒 =====
+var gRemindTimer = null;
+function toggleGlobalRemind() {
+  var en = document.getElementById('remindGlob').checked;
+  localStorage.setItem('sch_remind_'+(gCurUser||'def'), en ? '1' : '0');
+  if(en) startRemindCheck(); else stopRemindCheck();
+  toast(en ? '🔔 提醒已开启' : '🔕 提醒已关闭');
+}
+
+function toggleRemindTime() {
+  document.getElementById('remindTimeRow').style.display = document.getElementById('fRemind').checked ? 'flex' : 'none';
+}
+
+function stopRemindCheck() {
+  if(gRemindTimer) { clearInterval(gRemindTimer); gRemindTimer = null; }
+  var s = document.getElementById('remindStatus');
+  if(s) s.textContent = '⏸️ 已暂停';
+}
+
+function startRemindCheck() {
+  stopRemindCheck();
+  checkReminders();
+  gRemindTimer = setInterval(checkReminders, 15000);
+  var s = document.getElementById('remindStatus');
+  if(s) s.textContent = '🟢 运行中（每15秒检查）';
+}
+
+function updateNotiStatus() {
+  var el = document.getElementById('notiStatus');
+  if(!el) return;
+  var txt = '✅ 页面横幅 + 声音';
+  if('Notification' in window && Notification.permission === 'granted') txt += ' + 桌面通知';
+  if('Notification' in window && Notification.permission === 'denied') txt += '（桌面通知被拒）';
+  el.textContent = txt;
+}
+
+function checkReminders() {
+  if(!gCurUser) return;
+  try { loadData(); } catch(e) { return; }
+  var el = document.getElementById('remindStatus');
+  if(!el) return;
+  var now = new Date();
+  var todayStr = fmtDate(now);
+  var pending = gData.filter(function(i){
+    if(i.done || !i.remind || !i.time) return false;
+    if(i.date < todayStr) return false;
+    var remindMs = (parseInt(i.remindMin) || 15) * (parseInt(i.remindUnit) || 1) * 60 * 1000;
+    var dtStr = i.date + 'T' + i.time;
+    var evTime = new Date(dtStr);
+    if(isNaN(evTime.getTime())) return false;
+    var diff = evTime.getTime() - now.getTime();
+    // Only notify if within reminder window and not already notified
+    if(i._notified) return false;
+    return diff > 0 && diff <= remindMs;
+  });
+  if(pending.length > 0) {
+    showReminders(pending);
+  }
+  var upcoming = gData.filter(function(i){
+    if(i.done || !i.time || i.date < todayStr) return false;
+    var dtStr = i.date + 'T' + i.time;
+    var evTime = new Date(dtStr);
+    if(isNaN(evTime.getTime())) return false;
+    var diff = evTime.getTime() - now.getTime();
+    return diff > 0 && diff < 24*60*60*1000;
+  });
+  el.textContent = '🔔 未来24h内有 ' + upcoming.length + ' 项日程，即将提醒 ' + pending.length + ' 项';
+}
+
+function showReminders(items) {
+  items.forEach(function(i){
+    i._notified = true;
+    var dtStr = i.date + 'T' + i.time;
+    var evTime = new Date(dtStr);
+    var minLeft = Math.round((evTime.getTime() - Date.now()) / 60000);
+    var msg = '⏰ ' + i.title;
+    if(minLeft > 0) msg += '（' + minLeft + '分钟后）';
+    msg += ' - ' + i.time.slice(0,5);
+    if(i.location) msg += ' 📍' + i.location;
+    
+    // Try browser notification (may be denied on file://)
+    if('Notification' in window && Notification.permission === 'granted') {
+      try { new Notification('📋 日程提醒', { body: msg }); } catch(e) {}
+    }
+    
+    // Always show in-page notification panel
+    showNotiPanel(msg, i.time.slice(0,5));
+    
+    // Play beep sound
+    playBeep();
+  });
+  saveData();
+}
+
+function showNotiPanel(msg, time) {
+  var panel = document.getElementById('notiPanel');
+  var text = document.getElementById('notiPanelText');
+  var sub = document.getElementById('notiPanelSub');
+  if(panel && text) {
+    text.textContent = '⏰ ' + msg;
+    if(sub) sub.textContent = time ? time : '';
+    panel.style.display = 'block';
+    // Slide down
+    setTimeout(function(){ panel.style.transform = 'translateY(0)'; }, 10);
+    // Auto hide after 8 seconds
+    clearTimeout(panel._hideTimer);
+    panel._hideTimer = setTimeout(hideNotiPanel, 8000);
+  }
+}
+
+function hideNotiPanel() {
+  var panel = document.getElementById('notiPanel');
+  if(panel) {
+    panel.style.transform = 'translateY(-100%)';
+    setTimeout(function(){ panel.style.display = 'none'; }, 300);
+  }
+}
+
+function playBeep() {
+  try {
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = 800;
+    gain.gain.value = 0.3;
+    osc.start();
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+    osc.stop(ctx.currentTime + 0.3);
+  } catch(e) { /* audio not available */ }
+}
+
+function requestNotiPerm() {
+  if(!('Notification' in window)) { toast('⚠️ 当前浏览器不支持桌面通知，将用页面内提醒'); return; }
+  if(Notification.permission === 'granted') { toast('✅ 通知权限已授予'); updateNotiStatus(); return; }
+  if(Notification.permission === 'denied') {
+    toast('⚠️ 通知被拒绝，将使用页面内提醒代替');
+    // Try to re-ask in some browsers
+    try { Notification.requestPermission().then(function(p){ updateNotiStatus(); }); } catch(e){}
+    return;
+  }
+  toast('⏳ 请求通知权限...');
+  try {
+    var p = Notification.requestPermission();
+    if(p && p.then) { p.then(function(perm){
+      toast(perm==='granted'?'✅ 通知已授权':'⚠️ 通知被拒绝，使用页面内提醒');
+      updateNotiStatus();
+    }); }
+  } catch(e) { toast('⚠️ 请求失败，使用页面内提醒'); }
+}
+
+function deleteItem() {
+  var id=document.getElementById('eId').value;
+  if(!id||!confirm('确定删除？')) return;
+  gData=gData.filter(function(x){return x.id!==id});
+  saveData(); closeModal(); renderAll(); toast('🗑️ 已删除');
+}
+
+function editItem(id) { var i=gData.find(function(x){return x.id===id}); if(i) openModal(i); }
+function toggleDone(id) { var i=gData.find(function(x){return x.id===id}); if(i){i.done=!i.done; saveData(); renderAll(); toast(i.done?'✅ 已完成':'↩️ 取消完成');} }
+
+function quickAdd(e) {
+  if(e.key!=='Enter') return;
+  var input=document.getElementById('qIn'), text=input.value.trim();
+  if(!text) return;
+  var time='', title=text;
+  var m=text.match(/^(\d{1,2}:\d{2})\s+(.+)/);
+  if(m) { time=m[1]; title=m[2]; }
+  gData.push({id:genId(),title:title,date:fmtDate(gCurDate),time:time||'',endTime:'',location:'',desc:'',tag:'work',remind:false,remindMin:15,remindUnit:'1',done:false,createdAt:new Date().toISOString()});
+  saveData(); input.value=''; renderAll(); toast('✅ 已添加：'+title);
+}
+
+function exportData() {
+  var j=JSON.stringify(gData,null,2);
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));
+  a.download='日程_'+(gCurUser||'unknown')+'_'+fmtDate(new Date())+'.json';
+  a.click(); URL.revokeObjectURL(a.href); toast('📥 已导出');
+}
+
+function importData(e) {
+  var f=e.target.files[0]; if(!f) return;
+  var r=new FileReader();
+  r.onload=function(ev){
+    try{var d=JSON.parse(ev.target.result); if(!Array.isArray(d)) throw 'x'; gData=d; saveData(); renderAll(); toast('📤 已导入 '+d.length+' 条');}
+    catch(e){toast('❌ 导入失败');}
+  };
+  r.readAsText(f); e.target.value='';
+}
+
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape') closeModal();
+  if((e.ctrlKey||e.metaKey)&&e.key==='n'){e.preventDefault(); if(gCurUser) openModal();}
+});
+</script>
+</body>
+</html>
